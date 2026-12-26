@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>书匠 - TXT 小说/同人文 → 精装 EPUB 电子书排版器（离线版）</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --card: #fffdf8;
+      --border: #e2dacb;
+      --text: #27221d;
+      --muted: #6e6257;
+      --accent: #9a3412;
+      --accent-dark: #7c2d12;
+      --teal: #115e59;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #451a03 0%, #9a3412 100%);
+      color: #fff;
+      padding: 15px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35);
+      display: grid; place-items: center; font-size: 20px; font-weight: 900;
+      font-family: "Songti SC", "SimSun", serif;
+    }
+    .brand h1 { font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .brand p { font-size: 12px; opacity: 0.9; margin-top: 2px; }
+    .pill { font-size: 10.5px; background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 99px; }
+
+    .layout {
+      max-width: 1320px;
+      margin: 18px auto 36px;
+      padding: 0 18px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+    .col { display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 4px 18px rgba(39, 34, 29, 0.05);
+    }
+    .card-title { font-size: 14px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+
+    .field { margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    label.lbl { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], select, textarea {
+      width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 13px; font-family: inherit; color: var(--text); background: #fff; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { min-height: 68px; resize: vertical; }
+
+    .dropzone {
+      border: 2px dashed #c8bba6; border-radius: 12px; padding: 24px 16px;
+      text-align: center; cursor: pointer; background: #fbf8f1; transition: all 0.14s ease;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: #fff7ed; }
+
+    .cover-wrap {
+      display: flex; gap: 14px; align-items: flex-start;
+    }
+    #coverCanvas {
+      width: 135px; height: 180px; border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.18); flex-shrink: 0;
+    }
+    .swatches {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; flex: 1;
+    }
+    .sw {
+      height: 32px; border-radius: 7px; border: 2px solid transparent; cursor: pointer;
+    }
+    .sw.active { border-color: #27221d; box-shadow: 0 0 0 2px #fff inset; }
+
+    .btn {
+      border: 1px solid transparent; border-radius: 9px; padding: 8px 14px;
+      font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: all 0.14s ease;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; padding: 11px 16px; font-size: 14px; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-dark); }
+    .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .chapter-list {
+      max-height: 460px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: #fff;
+    }
+    .ch-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      border-bottom: 1px solid #f0ebe0; cursor: pointer; font-size: 12.5px;
+    }
+    .ch-item:last-child { border-bottom: none; }
+    .ch-item:hover { background: #faf6ee; }
+    .ch-item.active { background: #fff7ed; border-left: 3px solid var(--accent); }
+    .ch-item input[type="text"] { flex: 1; padding: 3px 6px; font-size: 12.5px; border-color: transparent; background: transparent; }
+    .ch-item input[type="text"]:focus { border-color: var(--accent); background: #fff; }
+    .ch-len { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+    .reader-preview {
+      border: 1px solid var(--border); border-radius: 10px; padding: 24px 28px;
+      background: #fffefb; max-height: 420px; overflow-y: auto;
+      line-height: 1.85; font-size: 15px; color: #2d2620;
+    }
+    .reader-preview h2 {
+      font-size: 19px; margin-bottom: 16px; color: var(--accent-dark);
+      border-bottom: 1px solid #eadfce; padding-bottom: 8px;
+    }
+    .reader-preview p { text-indent: 2em; margin-bottom: 0.9em; }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #27221d; color: #fff; padding: 10px 20px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">书</div>
+      <div>
+        <h1>书匠 <span class="pill">纯本地离线 · 零上传</span></h1>
+        <p>TXT 小说 / 轻小说 / 同人文 → 自动分章目录 + 精装封面 EPUB 3 电子书（适配微信读书 / Kindle / Apple Books）</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-outline btn-sm" id="btnLoadSample" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);">载入示例文本体验</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左侧配置 -->
+    <div class="col">
+      <section class="card">
+        <div class="card-title">1. 导入 TXT 文件（自动识别 UTF-8 / GBK）</div>
+        <div id="dropzone" class="dropzone">
+          <div style="font-size:32px;margin-bottom:6px;">📖</div>
+          <div style="font-weight:700;font-size:13.5px;">拖入或点击选择 .txt 文件</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">支持 GBK / UTF-8 防乱码自动识别</div>
+        </div>
+        <input type="file" id="txtInput" accept=".txt,text/plain" class="hidden" />
+        <div id="fileMeta" style="font-size:12px;color:var(--teal);margin-top:8px;font-weight:600;"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">2. 书籍信息与封面工作室</div>
+        <div class="field"><label class="lbl">书名</label><input type="text" id="bookTitle" value="我的精装电子书" /></div>
+        <div class="field"><label class="lbl">作者 / 整理者</label><input type="text" id="bookAuthor" value="佚名" /></div>
+        <div class="field"><label class="lbl">简介（可选）</label><textarea id="bookIntro" placeholder="输入简短导读或同人背景说明"></textarea></div>
+        <div class="cover-wrap" style="margin-top:10px;">
+          <canvas id="coverCanvas" width="600" height="800"></canvas>
+          <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+            <label class="lbl" style="margin-bottom:0;">内置封面配色</label>
+            <div class="swatches" id="coverSwatches"></div>
+            <button class="btn btn-outline btn-sm" id="btnUploadCover">上传自定义封面</button>
+            <input type="file" id="coverInput" accept="image/*" class="hidden" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">3. 分章与排版参数</div>
+        <div class="field">
+          <label class="lbl">章节识别规则</label>
+          <select id="regexPreset">
+            <option value="standard">中文常规（第X章 / 回 / 卷 / 节 / 番外）</option>
+            <option value="english">英文 / 数字（Chapter X / 01. 标题）</option>
+            <option value="bracket">方括号 / 星号（【标题】 / 序章 / 尾声）</option>
+            <option value="auto">按空行+短行智能分章</option>
+            <option value="single">不分章（整本单章）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="lbl">阅读排版风格</label>
+          <select id="typoPreset">
+            <option value="serif">优雅纸感衬线（推荐）</option>
+            <option value="sans">清爽现代黑体</option>
+            <option value="compact">紧凑省屏排版</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="btnExportEpub" disabled>📚 生成并下载精装 EPUB (.epub)</button>
+      </section>
+    </div>
+
+    <!-- 右侧章节目录与排版预览 -->
+    <div class="col">
+      <section class="card">
+        <div class="card-title">
+          <span>识别到的章节目录（共 <strong id="chCount">0</strong> 章 / <strong id="wordCount">0</strong> 字）</span>
+          <button class="btn btn-outline btn-sm" id="btnResplit" disabled>↻ 重新分章</button>
+        </div>
+        <div id="chapterList" class="chapter-list">
+          <div style="padding:26px;text-align:center;color:var(--muted);font-size:13px;">导入 TXT 或点击右上角「载入示例文本体验」后显示目录</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">当前章节阅读排版预览</div>
+        <div id="readerPreview" class="reader-preview">
+          <p style="text-indent:0;color:var(--muted);text-align:center;">点击上方任意章节即可预览排版效果</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+(function(){ 'use strict'; const encoder = new TextEncoder();
+const CRC_TABLE = (() => {
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      table[i] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function u16(val) {
+    return [val & 0xFF, (val >>> 8) & 0xFF];
+  }
+
+  function u32(val) {
+    return [
+      val & 0xFF,
+      (val >>> 8) & 0xFF,
+      (val >>> 16) & 0xFF,
+      (val >>> 24) & 0xFF
+    ];
+  }
+
+  // ---- 生成标准无压缩 ZIP（Store mode，兼容所有 Excel/WPS/Numbers） ----
+  function buildZip(files) {
+    const localChunks = [];
+    const centralChunks = [];
+    let offset = 0;
+
+    // 固定合法 DOS 日期时间（避免时区异常）
+    const dosTime = 0x0000;
+    const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
+
+    for (const file of files) {
+      const nameBytes = encoder.encode(file.name);
+      const dataBytes = typeof file.content === 'string'
+        ? encoder.encode(file.content)
+        : file.content;
+      const crc = crc32(dataBytes);
+      const size = dataBytes.length;
+
+      // Local file header (30 bytes + name)
+      const localHeader = new Uint8Array([
+        0x50, 0x4B, 0x03, 0x04, // signature
+        ...u16(20),             // version needed
+        ...u16(0x0800),         // UTF-8 flag
+        ...u16(0),              // compression: store (0)
+        ...u16(dosTime),
+        ...u16(dosDate),
+        ...u32(crc),
+        ...u32(size),
+        ...u32(size),
+        ...u16(nameBytes.length),
+        ...u16(0)               // extra len
+      ]);
+      localChunks.push(localHeader, nameBytes, dataBytes);
+
+      // Central directory header (46 bytes + name)
+      const centralHeader = new Uint8Array([
+        0x50, 0x4B, 0x01, 0x02, // signature
+        ...u16(20),             // version made by
+        ...u16(20),             // version needed
+        ...u16(0x0800),         // UTF-8 flag
+        ...u16(0),              // compression: store
+        ...u16(dosTime),
+        ...u16(dosDate),
+        ...u32(crc),
+        ...u32(size),
+        ...u32(size),
+        ...u16(nameBytes.length),
+        ...u16(0),              // extra len
+        ...u16(0),              // comment len
+        ...u16(0),              // disk start
+        ...u16(0),              // internal attr
+        ...u32(0),              // external attr
+        ...u32(offset)          // local header offset
+      ]);
+      centralChunks.push(centralHeader, nameBytes);
+
+      offset += localHeader.length + nameBytes.length + size;
+    }
+
+    const centralStart = offset;
+    let centralSize = 0;
+    for (const c of centralChunks) centralSize += c.length;
+
+    const eocd = new Uint8Array([
+      0x50, 0x4B, 0x05, 0x06,
+      ...u16(0),
+      ...u16(0),
+      ...u16(files.length),
+      ...u16(files.length),
+      ...u32(centralSize),
+      ...u32(centralStart),
+      ...u16(0)
+    ]);
+
+    const totalLen = offset + centralSize + eocd.length;
+    const result = new Uint8Array(totalLen);
+    let pos = 0;
+    for (const part of localChunks) { result.set(part, pos); pos += part.length; }
+    for (const part of centralChunks) { result.set(part, pos); pos += part.length; }
+    result.set(eocd, pos);
+    return result;
+  }
+
+  
+window.__buildRawZip = buildZip; })();
+  </script>
+  <script>
+    (() => {
+      'use strict';
+
+      const COVER_THEMES = [
+        { id: 'cinnabar', bg1: '#451a03', bg2: '#9a3412', ink: '#fef3c7', line: '#fbbf24' },
+        { id: 'indigo',   bg1: '#0f172a', bg2: '#334155', ink: '#f8fafc', line: '#38bdf8' },
+        { id: 'bamboo',   bg1: '#064e3b', bg2: '#0f766e', ink: '#ecfdf5', line: '#6ee7b7' },
+        { id: 'plum',     bg1: '#4a044e', bg2: '#86198f', ink: '#fdf4ff', line: '#f0abfc' },
+        { id: 'paper',    bg1: '#f5f0e6', bg2: '#e7decb', ink: '#292524', line: '#a16207' },
+        { id: 'mist',     bg1: '#1e3a8a', bg2: '#6366f1', ink: '#eff6ff', line: '#93c5fd' }
+      ];
+
+      const state = {
+        rawText: '',
+        encoding: 'UTF-8',
+        chapters: [], // [{ title, paragraphs, keep }]
+        activeChIdx: 0,
+        theme: COVER_THEMES[0],
+        customCoverImg: null
+      };
+
+      const toast = msg => {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove('show'), 2500);
+      };
+
+      const escXml = s => String(s ?? '')
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+      const escHtml = s => escXml(s);
+
+      // ---- 编码自动识别（UTF-8 优先，失败则回退 GB18030 / GBK） ----
+      function decodeSmart(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        // UTF-8 BOM
+        if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+          return { text: new TextDecoder('utf-8').decode(bytes.subarray(3)), encoding: 'UTF-8 BOM' };
+        }
+        try {
+          const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+          return { text, encoding: 'UTF-8' };
+        } catch {
+          try {
+            const text = new TextDecoder('gb18030').decode(bytes);
+            return { text, encoding: 'GB18030 / GBK' };
+          } catch {
+            return { text: new TextDecoder('utf-8').decode(bytes), encoding: 'UTF-8 (兜底)' };
+          }
+        }
+      }
+
+      // ---- 智能分章 ----
+      function getChapterRegex(preset) {
+        if (preset === 'standard') {
+          return /^\s*(?:第[零一二三四五六七八九十百千万〇\d]{1,9}[章节回卷部篇集]|序[章言曲]?|楔子|引子|尾声|后记|番外[^\n]{0,20}|终章)(?:\s+.*|[:：].*)?$/;
+        }
+        if (preset === 'english') {
+          return /^\s*(?:chapter\s+\d+|prologue|epilogue|\d{1,3}[\.、]\s*\S+).*$/i;
+        }
+        if (preset === 'bracket') {
+          return /^\s*(?:【[^】]{1,24}】|\[[^\]]{1,24}\]|序章|楔子|尾声|番外).*$/;
+        }
+        return null;
+      }
+
+      function splitChapters() {
+        const raw = state.rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const lines = raw.split('\n');
+        const preset = document.getElementById('regexPreset').value;
+
+        if (preset === 'single') {
+          const paras = lines.map(l => l.trim()).filter(Boolean);
+          state.chapters = [{ title: document.getElementById('bookTitle').value.trim() || '正文', paragraphs: paras, keep: true }];
+          state.activeChIdx = 0;
+          renderChapters();
+          return;
+        }
+
+        const re = getChapterRegex(preset);
+        const chapters = [];
+        let curTitle = '前言 / 开篇';
+        let curParas = [];
+
+        const flush = () => {
+          if (curParas.length > 0 || (curTitle !== '前言 / 开篇' && chapters.length >= 0)) {
+            if (curParas.length > 0) {
+              chapters.push({ title: curTitle, paragraphs: curParas, keep: true });
+            }
+          }
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+
+          let isHeading = false;
+          if (re) {
+            isHeading = line.length <= 48 && re.test(line);
+          } else if (preset === 'auto') {
+            const prevEmpty = i === 0 || lines[i - 1].trim() === '';
+            const nextEmpty = i === lines.length - 1 || lines[i + 1].trim() === '';
+            isHeading = prevEmpty && nextEmpty && line.length >= 2 && line.length <= 28 && !/[。！？，；,.!?]$/.test(line);
+          }
+
+          if (isHeading) {
+            flush();
+            curTitle = line;
+            curParas = [];
+          } else {
+            curParas.push(line);
+          }
+        }
+        flush();
+
+        if (!chapters.length) {
+          const paras = lines.map(l => l.trim()).filter(Boolean);
+          chapters.push({ title: '正文', paragraphs: paras, keep: true });
+        }
+        state.chapters = chapters;
+        state.activeChIdx = 0;
+        renderChapters();
+      }
+
+      function renderChapters() {
+        const list = document.getElementById('chapterList');
+        const activeCount = state.chapters.filter(c => c.keep).length;
+        const totalWords = state.chapters.reduce((s, c) => s + (c.keep ? c.paragraphs.join('').length : 0), 0);
+        document.getElementById('chCount').textContent = activeCount;
+        document.getElementById('wordCount').textContent = totalWords.toLocaleString();
+        document.getElementById('btnExportEpub').disabled = activeCount === 0;
+        document.getElementById('btnResplit').disabled = !state.rawText;
+
+        list.innerHTML = '';
+        state.chapters.forEach((ch, idx) => {
+          const div = document.createElement('div');
+          div.className = 'ch-item' + (idx === state.activeChIdx ? ' active' : '');
+          const words = ch.paragraphs.join('').length;
+          div.innerHTML = `
+            <input type="checkbox" ${ch.keep ? 'checked' : ''} title="是否收入电子书" />
+            <input type="text" value="${escHtml(ch.title)}" />
+            <span class="ch-len">${words} 字</span>
+          `;
+          div.querySelector('input[type="checkbox"]').addEventListener('change', e => {
+            e.stopPropagation();
+            ch.keep = e.target.checked;
+            document.getElementById('chCount').textContent = state.chapters.filter(c => c.keep).length;
+          });
+          div.querySelector('input[type="text"]').addEventListener('input', e => { ch.title = e.target.value; });
+          div.addEventListener('click', () => {
+            state.activeChIdx = idx;
+            list.querySelectorAll('.ch-item').forEach((el, i) => el.classList.toggle('active', i === idx));
+            renderReaderPreview();
+          });
+          list.appendChild(div);
+        });
+        renderReaderPreview();
+      }
+
+      function renderReaderPreview() {
+        const box = document.getElementById('readerPreview');
+        const ch = state.chapters[state.activeChIdx];
+        if (!ch) {
+          box.innerHTML = '<p style="text-indent:0;color:var(--muted);text-align:center;">暂无章节内容</p>';
+          return;
+        }
+        const styleKey = document.getElementById('typoPreset').value;
+        box.style.fontFamily = styleKey === 'serif' ? '"Songti SC","SimSun","STSong",serif' : '"Microsoft YaHei","PingFang SC",sans-serif';
+        box.style.lineHeight = styleKey === 'compact' ? '1.6' : '1.9';
+        const sampleParas = ch.paragraphs.slice(0, 30);
+        const moreHint = ch.paragraphs.length > 30 ? `<p style="text-indent:0;color:#8c7b6a;text-align:center;">……（预览前 30 段，导出包含本章全部 ${ch.paragraphs.length} 段）……</p>` : '';
+        box.innerHTML = `<h2>${escHtml(ch.title)}</h2>` + sampleParas.map(p => `<p>${escHtml(p)}</p>`).join('') + moreHint;
+      }
+
+      // ---- 精装封面渲染 ----
+      function renderCover() {
+        const canvas = document.getElementById('coverCanvas');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+
+        if (state.customCoverImg) {
+          const img = state.customCoverImg;
+          const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+          const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+          ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+          return;
+        }
+
+        const t = state.theme;
+        const g = ctx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, t.bg1);
+        g.addColorStop(1, t.bg2);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // 内框线装饰
+        ctx.strokeStyle = t.line;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(46, 56, W - 92, H - 112);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(58, 68, W - 116, H - 136);
+
+        const title = document.getElementById('bookTitle').value.trim() || '未命名书籍';
+        const author = document.getElementById('bookAuthor').value.trim() || '佚名';
+
+        ctx.fillStyle = t.ink;
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 58px "Songti SC", "SimSun", serif';
+        // 自动换行
+        const maxChars = 7;
+        const lines = [];
+        for (let i = 0; i < title.length; i += maxChars) lines.push(title.slice(i, i + maxChars));
+        let y = 260;
+        lines.slice(0, 4).forEach(ln => { ctx.fillText(ln, W / 2, y); y += 80; });
+
+        ctx.strokeStyle = t.line;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(W / 2 - 55, y + 10); ctx.lineTo(W / 2 + 55, y + 10); ctx.stroke();
+
+        ctx.font = '600 28px "Microsoft YaHei", sans-serif';
+        ctx.globalAlpha = 0.88;
+        ctx.fillText(author, W / 2, H - 140);
+        ctx.font = '20px "Microsoft YaHei", sans-serif';
+        ctx.globalAlpha = 0.55;
+        ctx.fillText('精装排版 · EPUB 3', W / 2, H - 96);
+        ctx.globalAlpha = 1;
+      }
+
+      const swBox = document.getElementById('coverSwatches');
+      swBox.innerHTML = COVER_THEMES.map((t, i) =>
+        `<button type="button" class="sw ${i === 0 ? 'active' : ''}" data-id="${t.id}" style="background:linear-gradient(135deg,${t.bg1},${t.bg2})"></button>`
+      ).join('');
+      swBox.querySelectorAll('.sw').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.customCoverImg = null;
+          state.theme = COVER_THEMES.find(x => x.id === btn.dataset.id);
+          swBox.querySelectorAll('.sw').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderCover();
+        });
+      });
+
+      // ---- 生成标准 EPUB 3 文件 ----
+      async function exportEpub() {
+        const kept = state.chapters.filter(c => c.keep);
+        if (!kept.length) { toast('至少保留一章才能导出'); return; }
+
+        const title = document.getElementById('bookTitle').value.trim() || '电子书';
+        const author = document.getElementById('bookAuthor').value.trim() || '佚名';
+        const intro = document.getElementById('bookIntro').value.trim();
+        const bookId = 'urn:uuid:' + 'xxxx-xxxx-xxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+        const nowIso = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+        const typo = document.getElementById('typoPreset').value;
+
+        const fontCss = typo === 'serif'
+          ? 'font-family: "Songti SC", "STSong", "SimSun", Georgia, serif;'
+          : 'font-family: "PingFang SC", "Microsoft YaHei", sans-serif;';
+        const lh = typo === 'compact' ? '1.6' : '1.88';
+
+        const css = `body { ${fontCss} line-height: ${lh}; margin: 0 4%; color: #1f1b18; }
+h1 { font-size: 1.45em; margin: 1.4em 0 1em; padding-bottom: 0.35em; border-bottom: 1px solid #d6cbb8; text-align: center; }
+p { text-indent: 2em; margin: 0.55em 0; text-align: justify; }
+.cover { text-align: center; margin: 0; padding: 0; }
+.cover img { max-width: 100%; height: auto; }
+.intro-box { margin: 2em 0; padding: 1em 1.2em; border-left: 3px solid #9a3412; background: #f9f6f0; }`;
+
+        const coverBlob = await new Promise(res => document.getElementById('coverCanvas').toBlob(res, 'image/jpeg', 0.9));
+        const coverBytes = new Uint8Array(await coverBlob.arrayBuffer());
+
+        const enc = new TextEncoder();
+        // 按 EPUB 规范：mimetype 必须为第 1 个条目且无压缩！
+        const files = [
+          { name: 'mimetype', content: enc.encode('application/epub+zip') },
+          {
+            name: 'META-INF/container.xml',
+            content: enc.encode(`<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`)
+          },
+          { name: 'OEBPS/style.css', content: enc.encode(css) },
+          { name: 'OEBPS/cover.jpg', content: coverBytes },
+          {
+            name: 'OEBPS/cover.xhtml',
+            content: enc.encode(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN">
+<head><title>${escXml(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>
+<body class="cover"><img src="cover.jpg" alt="${escXml(title)}"/></body></html>`)
+          }
+        ];
+
+        const manifestItems = [
+          '<item id="style" href="style.css" media-type="text/css"/>',
+          '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
+          '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
+          '<item id="cover-img" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>',
+          '<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>'
+        ];
+        const spineItems = ['<itemref idref="cover"/>'];
+        const navLis = [];
+        const ncxNavPoints = [];
+        let playOrder = 1;
+
+        if (intro) {
+          files.push({
+            name: 'OEBPS/intro.xhtml',
+            content: enc.encode(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN">
+<head><title>简介</title><link rel="stylesheet" type="text/css" href="style.css"/></head>
+<body><h1>${escXml(title)}</h1><p style="text-align:center;text-indent:0;">作者：${escXml(author)}</p><div class="intro-box">${intro.split('\n').filter(Boolean).map(p => `<p style="text-indent:0;">${escXml(p)}</p>`).join('')}</div></body></html>`)
+          });
+          manifestItems.push('<item id="intro" href="intro.xhtml" media-type="application/xhtml+xml"/>');
+          spineItems.push('<itemref idref="intro"/>');
+          navLis.push('<li><a href="intro.xhtml">作品简介</a></li>');
+          ncxNavPoints.push(`<navPoint id="np_${playOrder}" playOrder="${playOrder}"><navLabel><text>作品简介</text></navLabel><content src="intro.xhtml"/></navPoint>`);
+          playOrder++;
+        }
+
+        kept.forEach((ch, idx) => {
+          const id = `ch_${idx + 1}`;
+          const fname = `ch_${String(idx + 1).padStart(4, '0')}.xhtml`;
+          const bodyHtml = ch.paragraphs.map(p => `<p>${escXml(p)}</p>`).join('\n');
+          files.push({
+            name: `OEBPS/${fname}`,
+            content: enc.encode(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN">
+<head><title>${escXml(ch.title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>
+<body><h1>${escXml(ch.title)}</h1>\n${bodyHtml}\n</body></html>`)
+          });
+          manifestItems.push(`<item id="${id}" href="${fname}" media-type="application/xhtml+xml"/>`);
+          spineItems.push(`<itemref idref="${id}"/>`);
+          navLis.push(`<li><a href="${fname}">${escXml(ch.title)}</a></li>`);
+          ncxNavPoints.push(`<navPoint id="np_${playOrder}" playOrder="${playOrder}"><navLabel><text>${escXml(ch.title)}</text></navLabel><content src="${fname}"/></navPoint>`);
+          playOrder++;
+        });
+
+        files.push({
+          name: 'OEBPS/nav.xhtml',
+          content: enc.encode(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="zh-CN">
+<head><title>目录</title><link rel="stylesheet" type="text/css" href="style.css"/></head>
+<body><nav epub:type="toc" id="toc"><h1>目录</h1><ol>${navLis.join('\n')}</ol></nav></body></html>`)
+        });
+
+        files.push({
+          name: 'OEBPS/toc.ncx',
+          content: enc.encode(`<?xml version="1.0" encoding="UTF-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head><meta name="dtb:uid" content="${bookId}"/></head>
+  <docTitle><text>${escXml(title)}</text></docTitle>
+  <navMap>${ncxNavPoints.join('\n')}</navMap>
+</ncx>`)
+        });
+
+        files.push({
+          name: 'OEBPS/content.opf',
+          content: enc.encode(`<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid" version="3.0" xml:lang="zh-CN">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="bookid">${bookId}</dc:identifier>
+    <dc:title>${escXml(title)}</dc:title>
+    <dc:creator>${escXml(author)}</dc:creator>
+    <dc:language>zh-CN</dc:language>
+    <meta property="dcterms:modified">${nowIso}</meta>
+  </metadata>
+  <manifest>${manifestItems.join('\n')}</manifest>
+  <spine toc="ncx">${spineItems.join('\n')}</spine>
+</package>`)
+        });
+
+        const zipBytes = window.__buildRawZip(files);
+        const blob = new Blob([zipBytes], { type: 'application/epub+zip' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${title.replace(/[\\/:*?"<>|]/g, '_')}.epub`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast(`已生成精装 EPUB（共 ${kept.length} 章）`);
+      }
+
+      // ---- 文件导入事件 ----
+      function handleTxtFile(file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const { text, encoding } = decodeSmart(reader.result);
+          state.rawText = text;
+          state.encoding = encoding;
+          const autoTitle = file.name.replace(/\.txt$/i, '').replace(/[《》]/g, '').trim();
+          if (autoTitle) document.getElementById('bookTitle').value = autoTitle;
+          document.getElementById('fileMeta').textContent = `已加载：${file.name}（自动识别编码：${encoding}）`;
+          renderCover();
+          splitChapters();
+          toast(`读取成功（${encoding}）`);
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      const dz = document.getElementById('dropzone');
+      dz.addEventListener('click', () => document.getElementById('txtInput').click());
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('dragover');
+        if (e.dataTransfer.files?.[0]) handleTxtFile(e.dataTransfer.files[0]);
+      });
+      document.getElementById('txtInput').addEventListener('change', e => {
+        if (e.target.files?.[0]) handleTxtFile(e.target.files[0]);
+      });
+
+      document.getElementById('btnUploadCover').addEventListener('click', () => document.getElementById('coverInput').click());
+      document.getElementById('coverInput').addEventListener('change', e => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const img = new Image();
+        img.onload = () => { state.customCoverImg = img; renderCover(); toast('已应用自定义封面'); };
+        img.src = URL.createObjectURL(f);
+      });
+
+      ['bookTitle', 'bookAuthor'].forEach(id => document.getElementById(id).addEventListener('input', renderCover));
+      document.getElementById('regexPreset').addEventListener('change', () => { if (state.rawText) splitChapters(); });
+      document.getElementById('btnResplit').addEventListener('click', splitChapters);
+      document.getElementById('typoPreset').addEventListener('change', renderReaderPreview);
+      document.getElementById('btnExportEpub').addEventListener('click', exportEpub);
+
+      document.getElementById('btnLoadSample').addEventListener('click', () => {
+        document.getElementById('bookTitle').value = '雾海拾光录';
+        document.getElementById('bookAuthor').value = '青墨';
+        document.getElementById('bookIntro').value = '这是一个关于远方灯塔、旧书店与冬日海风的原创短篇示例。';
+        state.rawText = `第一章 初遇灯塔
+冬夜的海风很安静，码头的石阶泛着微微的潮光。林澈推开旧书店厚重的木门，铃铛清脆地响了两声。
+柜台后面亮着一盏暖黄色的台灯，茶杯里还飘着淡淡的柚子香气。
+
+第二章 旧信封里的地图
+第二天清晨，雾气还没完全散去。他们在书架最底层的夹缝里发现了一只泛黄的信封，封口压着一枚蓝色火漆。
+信纸上只有一行工整的小字：当潮汐退去时，沿着礁石往北走三百步。
+
+番外 冬日重逢
+许多年以后，书店换了新的木窗，而那盏黄灯依然会在每个傍晚准时亮起。`;
+        document.getElementById('fileMeta').textContent = '已加载内置示例（3 章）';
+        renderCover();
+        splitChapters();
+        toast('已载入示例小说，可直接点击「生成并下载精装 EPUB」');
+      });
+
+      renderCover();
+    })();
+  </script>
+</body>
+</html>
